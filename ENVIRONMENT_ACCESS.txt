@@ -1,0 +1,19 @@
+Professor environment access
+
+The .env.enc file contains the project environment variables encrypted with
+AES-256-CBC and PBKDF2-HMAC-SHA256 (600,000 iterations, random salt).
+Obtain the password directly from the student through a private channel.
+
+From the project folder, run this command with OpenSSL 1.1.1 or newer,
+OpenSSL 3.x, or a compatible LibreSSL version:
+
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -in .env.enc -out .env
+
+Enter the password when prompted. If .env already exists, back it up first;
+the command replaces it. On macOS/Linux, restrict its permissions afterward:
+
+chmod 600 .env
+
+Follow README.md to install dependencies and run the application.
+Do not commit the decrypted .env or the password. Both .env and the student's
+local .env.professor-password file are excluded from Git.
