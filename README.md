@@ -1,9 +1,49 @@
 # GameScope
 
-**Student:** Yousef Malik  
-**Course:** IT401<br>
-**Assignment:** A6 - Explainable Decision Support and Steam Personalization
-**Application name:** GameScope
+- **Student** Yousef Malik
+- **Course** IT401
+- **Submission** Final Web Intelligence System (A1–A6)
+- **Branch** `IT401-FINAL`
+
+GameScope is a Flask application that helps PC players discover lesser-known
+Steam games, compare their options, and save a decision. The final submission
+includes the original local game collection, external data acquisition, the
+persistent library, ranked database search, A5 search recommendations, and A6
+Play Next with optional Steam personalization.
+
+## Final submission
+
+| Assignment | What it adds | Project materials |
+|---|---|---|
+| A1 | Local collection with 24 sample games and search filters | [A1 screenshots](Yousef_Malik_A1_Screenshots.pdf) |
+| A2 | Hidden Gems chart scraping, RAWG metadata, and Steam reviews | [A2 screenshots](Yousef_Malik_A2_Screenshots.pdf) |
+| A3 | Persistent game records with library create, edit, and delete actions | [A3 report](Yousef_Malik_A3_Project_Report.pdf) |
+| A4 | Ranked database search, filters, pagination, and search history | [A4 report](Yousef_Malik_A4_Project_Report.pdf) |
+| A5 | Retrieval-augmented recommendations from search results, local fallback, and generation history | [A5 report](Yousef_Malik_A5_Project_Report.pdf) · [A5 overview](docs/a5-intelligence-overview.md) |
+| A6 | Steam-wide discovery, explainable plans, optional Steam linking, saved comparisons, and feedback | [A6 decision support](#a6-decision-support) · [UI screenshots](#a6-ui-screenshots) · [Presentation script](docs/GameScope_A6_Presentation_Script.docx) |
+
+See the [installation instructions](#installation-instructions), the
+[A6 demo walkthrough](#running-and-demonstrating-a6), and the
+[database relationship diagram](docs/gamescope-erd.md). Professor setup is
+documented in [Environment Access](ENVIRONMENT_ACCESS.txt).
+
+### A6 final demo
+
+1. Open **Hidden Gems**, check the source label, and select **View Intelligence**
+   for a game. Search for its exact title in **Search Database** to trace the
+   record from acquisition to retrieval. Inspect the A5 recommendation and
+   its supporting titles.
+2. Open **Play Next** and select **Steam 250 hidden-gem chart**, **Strategy**,
+   **Stay close to my style**, and a **30-minute** trial. Select **Find my next
+   hidden gem**. This walkthrough works with a browser profile and the bundled
+   chart when the live chart sources are unavailable.
+3. Compare the primary suggestion and available alternatives by category,
+   approval, review count, quoted price, and confidence. Save a decision and
+   optionally rate usefulness. Open **Your plans** and revisit the saved
+   comparison to check that the original options and your choice are present.
+4. For a second run, choose **Step outside my usual styles** and select categories
+   to avoid. Leave the required category unset to explore broadly. A Steam link
+   and history sync can add personal evidence if configured.
 
 ## Community-inspired interface
 
@@ -391,8 +431,9 @@ The five highest-weight played games supply style signals. A game's weight is:
 ```
 
 Recent minutes represent Steam's last-two-weeks activity, not a daily schedule.
-Weights are divided among each seed game's RAWG genres, summed by broad category,
-and normalized against the strongest category. The explicit category mapping is
+Weights are divided among each seed game's resolved RAWG genres and Steam Store
+tags, summed by broad category, and normalized against the strongest category.
+The explicit category mapping is
 in `services/decision_support.py` (for example JRPG → RPG and RTS → Strategy).
 This mapping is a design heuristic, not verified equivalence of game mechanics.
 RAWG enrichment requires a normalized exact title match. This reduces unrelated
@@ -417,9 +458,9 @@ and saved plans/feedback are scoped to the current profile.
 ```mermaid
 flowchart TD
     A[Choose preferences or verify Steam account] --> B[Import visible play history]
-    A --> C[Retrieve acquired Steam 250 chart]
-    B --> D[Resolve up to five played-game genres with RAWG]
-    C --> E[Exclude visible owned games and rank candidates]
+    A --> C["Retrieve Steam-wide candidates or the Steam 250 chart"]
+    B --> D["Resolve styles for up to five games from RAWG genres and Steam tags"]
+    C --> E["Apply ownership, category, and recommendation-history filters and rank candidates"]
     D --> E
     E --> F[Generate evidence-based explanations and confidence]
     F --> G[Save primary recommendation and up to two alternatives]
@@ -436,26 +477,25 @@ routes in `routes/decisions.py`. Explanations are deterministic statements assem
 from retrieved fields and computed factors. A6 does not require or call an LLM.
 Consequently, AI downtime does not prevent generating, comparing, or selecting a plan.
 
-Style fit combines 60% stated-category match and 40% behavioral-category affinity
-when both are available; either supplies the entire fit when the other is absent.
-With neither, fit is zero and confidence is Low.
+For **Stay close to my style**, style fit combines 60% stated-category match
+and 40% behavioral-category affinity when both are available. Either supplies
+the entire fit when the other is absent. With neither, fit is zero and
+confidence is Low.
 
-| Path | Fit | Category novelty | Approval | Review support |
-|---|---:|---:|---:|---:|
-| Stay close to my style | 65 | 0 | 25 | 10 |
-| Explore a different style | 45 | 20 | 25 | 10 |
+| A6-v4 path | Style points | Approval points | Review support points |
+|---|---:|---:|---:|
+| Stay close to my style | 65 × style fit | 25 | 10 |
+| Step outside my usual styles | 65 × category distance | 25 | 10 |
 
-Scores are weighted points out of 100. Approval uses the chart's percentage.
-Review support is `min(1, ln(1 + review_count) / ln(1001))`. Category novelty is
-`1 - behavioral affinity` and only contributes when Steam styles and a candidate
-category exist. The discovery path changes scoring emphasis; it does not claim
-to be a difficulty progression or an in-game walkthrough. Trial minutes do not
-alter rankings because session suitability is not supported by current evidence.
+Scores are weighted points out of 100. Approval uses the percentage from each
+candidate's evidence source. Review support is
+`min(1, ln(1 + review_count) / ln(1001))`. Trial minutes represent the player's
+chosen time budget and leave rankings unchanged.
 
 A6-v1 saved plans used the highest-ranked candidate and the next two distinct
-candidates. New A6-v2 plans use the varied selection described above. Ranking ties
-break by chart rank, then Steam App ID. Fewer eligible candidates produce fewer
-alternatives with an explanation rather than fabricated options.
+candidates. A6-v2 introduced weighted selection. In A6-v4, weighted selection
+runs after the current filters and shows as many eligible options as it finds,
+up to three.
 
 ### Confidence and limitations
 
@@ -471,8 +511,9 @@ Confidence describes evidence strength, **not the probability of enjoyment**:
 The latest chart has separate original-fetch and local-save timestamps. Cached
 acquisitions retain original fetch time; bundled snapshot acquisition time is
 unknown. Both decision UI and Hidden Gems distinguish snapshot data from live data.
-The decision engine only uses the latest acquired chart, so historical library
-rows that dropped out of the chart do not remain eligible through database search.
+Chart mode uses the latest acquired chart and excludes historical library rows
+that dropped out of it. Steam-wide mode uses candidates verified against the
+Steam catalog, supplemented by the latest chart when needed.
 Prices are historical source quotes without a guaranteed currency region or sale
 freshness; users verify current prices and availability on Steam.
 
@@ -531,6 +572,14 @@ exclusion, confidence degradation, alternatives/comparison rendering, immutable
 plans, optional feedback, validation, CSRF, profile isolation, private-history
 fallback, deletion, title mismatch, OpenID response verification, and callback replay.
 The tests use controlled service responses; they do not prove live account access.
+
+The final submission passed **71 automated tests**. The presentation script also
+records a bundled-chart check that returned three Strategy options with Low
+confidence because the source date was unknown. The two planned user evaluation
+sessions and end-to-end checks for live AI, Steam sign-in, and cloud MySQL are
+pending. The app calls RAWG directly, and the assignment's RapidAPI integration
+is pending. Database setup creates missing tables. Versioned migrations are
+also pending.
 
 Use the Play Next metrics to evaluate actual interaction. Usefulness is the mean
 of submitted ratings only; report the rating count beside it. A manual evaluation
@@ -694,20 +743,23 @@ a result displays current metadata and representative player-review excerpts.
 
 ### What "hidden gem" means in this project
 
-GameScope does not invent a hidden-gem label or score. It uses the ordering and
-score published by Steam 250's Hidden Gems chart. That chart emphasizes games
-with strong player approval and comparatively limited review exposure. The
-ranking is a discovery signal rather than a guarantee that every user will like
-every result.
+Chart mode uses the ordering and score published by Steam 250's Hidden Gems
+chart. Steam-wide mode uses GameScope's published criteria for Windows release
+status, review count, and approval. Each mode displays the source of its
+ranking evidence.
 
 ### Application pages
 
 | Route | Purpose | Data used |
 |---|---|---|
-| `/` | Introduces GameScope and links to both discovery tools | Static application content |
+| `/` | Introduces GameScope and links to discovery tools and saved plans | Application content and bundled artwork preview |
 | `/explore` | Searches and filters the original A1 collection | `data/games.json` |
 | `/hidden-gems` | Displays up to 250 Steam 250 records and enriches a search or selected game | Steam 250, RAWG, and Steam Reviews |
 | `/library` | Searches and manages permanently stored records | MySQL, or local SQLite when MySQL settings are not configured |
+| `/search` | Ranks saved records and generates an A5 recommendation | Saved game records and A5 AI or local fallback |
+| `/search/history` and `/search/intelligence` | Show database search activity and saved A5 recommendations | Search and generation history |
+| `/play-next` | Builds A6 plans, compares options, and collects feedback | Steam-wide or Steam 250 evidence, preferences, and optional Steam history |
+| `/play-next/history` | Reopens saved comparisons in the current profile | Saved plans, original options, and feedback |
 
 ## External Information Sources
 
@@ -879,18 +931,24 @@ app.py                         Flask application factory, database setup, and CL
 config.py                      Environment variables, URLs, timeouts, and cache settings
 routes/main.py                 Discovery routes, filtering, and service coordination
 routes/library.py              Database-backed library CRUD routes and form validation
-models/__init__.py              Flask-SQLAlchemy extension and GameRecord schema
+routes/decisions.py            Play Next, Steam linking, plan history, and feedback
+models/__init__.py             Flask-SQLAlchemy models for games, search, and plans
 services/persistence_service.py Maps/upserts acquired Steam 250 records
 services/rawg_service.py       Authenticated RAWG request and JSON normalization
 services/steam250_scraper.py   HTML fetching, parsing, retry, cache, and fallback logic
 services/steam_review_service.py Steam review request and JSON normalization
+services/decision_retrieval.py  Chart acquisition and played-game style evidence
+services/decision_support.py    Eligibility, ranking, confidence, and explanations
+services/steam_discovery_service.py Steam catalog sampling and verification
+services/steam_account_service.py Steam sign-in verification and play history import
+services/steam_tag_service.py    Category evidence from Steam Store tags
 services/external_errors.py    Safe application-facing external service errors
 templates/                     Jinja page templates
 static/                        Shared CSS, logo, and report screenshots
 data/games.json                Original 24-game A1 collection
 data/steam250_fallback.json    Saved 250-record resilience snapshot
 scripts/refresh_steam250_snapshot.py Snapshot maintenance command
-tests/test_app.py              Automated route, parser, API, and failure tests
+tests/                         Automated application, decision, discovery, and artwork tests
 ```
 
 `app.py` selects a configuration, initializes Flask-SQLAlchemy, registers
@@ -905,7 +963,7 @@ notices without preventing unaffected data from being displayed.
 | Variable | Required | Description |
 |---|---:|---|
 | `RAWG_API_KEY` | Yes for RAWG search | Private key issued by RAWG |
-| `SECRET_KEY` | Recommended | Flask session/security secret |
+| `SECRET_KEY` | For Steam linking and production | Private random Flask session secret. Steam linking requires at least 32 characters. |
 | `DATABASE_URL` | Optional | SQLAlchemy connection URL; use the CI-Keys MySQL URL when supplied |
 | `MYSQL_HOST` | Optional | MySQL server hostname, when not using `DATABASE_URL` |
 | `MYSQL_PORT` | Optional | MySQL port; defaults to `3306` |
@@ -916,6 +974,8 @@ notices without preventing unaffected data from being displayed.
 | `OPENAI_API_KEY` | Optional for fallback mode | Enables live AI generation |
 | `OPENAI_MODEL` | Optional | Model name such as `gpt-4o-mini` |
 | `AI_REQUEST_TIMEOUT` | Optional | Timeout for AI calls in seconds |
+| `STEAM_WEB_API_KEY` | For Steam-wide indexing and play-history import | Server-side Steam Web API key. Chart mode can run without it. |
+| `PUBLIC_BASE_URL` | For Steam linking | Browser origin used for the callback. Use the deployed HTTPS origin in production. |
 
 Set either `DATABASE_URL` or the `MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`,
 and `MYSQL_DATABASE` values to use MySQL. The application selects the
@@ -929,14 +989,16 @@ and automated tests. The real `.env` file is excluded through `.gitignore`;
 1. Clone the repository and enter its directory.
 
    ```bash
-   git clone <repository-url>
-   cd MalikYousef-it401-final-project-GameScope-main
+   git clone --branch IT401-FINAL https://github.com/yousefmalik943/MalikYousef-it401-final-project-GameScope.git
+   cd MalikYousef-it401-final-project-GameScope
    ```
 
 2. Create and activate a virtual environment.
 
    ```bash
    python -m venv .venv
+   # macOS or Linux
+   source .venv/bin/activate
    # Windows PowerShell
    .venv\Scripts\Activate.ps1
    ```
@@ -947,7 +1009,7 @@ and automated tests. The real `.env` file is excluded through `.gitignore`;
    python -m pip install -r requirements.txt
    ```
 
-4. Register for a free key at [RAWG](https://rawg.io/apidocs).
+4. For live RAWG metadata, register for a key at [RAWG](https://rawg.io/apidocs).
 
 5. Copy `.env.example` to `.env` and add the private key.
 
@@ -961,6 +1023,7 @@ and automated tests. The real `.env` file is excluded through `.gitignore`;
   characters in a `DATABASE_URL`, or provide the `MYSQL_*` settings separately.
   The database/schema must already exist and the account must be allowed to
   create tables. Leave `DATABASE_URL` empty to use local SQLite instead.
+  The A6 chart demo can run using the default local database without API keys.
 
 6. Initialize the tables.
 
@@ -1083,6 +1146,9 @@ key or other secret.
 - Automated tests that do not require live external services
 - AI-generated recommendations based on search results
 - AI recommendation history and auditability
+- Play Next with Steam-wide and Steam 250 sources, optional Steam history,
+  category and ownership filters, and explained rankings
+- Saved comparisons, decision feedback, usefulness ratings, and plan-view counts
 
 ## Error Handling
 
@@ -1112,7 +1178,8 @@ key or other secret.
 - Steam 250, RAWG, and Steam are visibly attributed and linked.
 - RAWG's free-plan attribution and request limits must be followed.
 - Only public player reviews are requested through Steam's documented endpoint.
-- GameScope does not collect Steam IDs or attempt to identify reviewers.
+- The optional Steam link stores the verified account's Steam ID for
+  personalization. GameScope does not try to identify reviewers.
 - Review excerpts remain the opinions of their authors and should not be treated
   as objective facts.
 - Site policies and `robots.txt` should be checked again before deploying the
@@ -1126,8 +1193,9 @@ key or other secret.
 - Search input is trimmed and length-limited; App IDs must be numeric and genre
   values must come from the application's allowlist.
 - Jinja auto-escaping remains enabled for values rendered into HTML.
-- The application does not use user accounts, persist searches, or collect
-  reviewer identities.
+- Search activity is saved for evaluation. A6 plans and Steam imports are scoped
+  to the current browser profile or verified Steam account. **Disconnect and
+  delete** removes the profile and its associated decision data.
 - The default `SECRET_KEY=dev` fallback is suitable only for local development.
   A random value should be supplied through `.env` for deployment.
 
@@ -1158,9 +1226,9 @@ Tests cover the homepage, local filters, HTML extraction, missing credentials,
 combined API/scraper rendering, and graceful external failure handling. Network
 responses are mocked so the tests are repeatable and do not consume API limits.
 
-At the time of this update, the suite contains 10 passing tests. Run it again
-after any route, parser, template, or service change rather than relying on that
-recorded count.
+The final submission passed 71 tests. A6 coverage includes decision ranking,
+strict category and history exclusions, plan and feedback persistence, mocked
+Steam linking and sync, catalog fallback, and artwork caching.
 
 ## Troubleshooting
 
